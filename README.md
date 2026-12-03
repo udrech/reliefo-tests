@@ -31,3 +31,9 @@ npx playwright install chromium
   ```bash
   npx playwright test --project=chromium --reporter=list
   ```
+
+* Alle Tests ausführen mit 1 Worker, Ausgabe als Liste
+
+  ```bash
+  npx playwright test --project=chromium --reporter=list --workers=1
+  ```

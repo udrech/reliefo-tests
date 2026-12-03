@@ -1,38 +1,14 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 import { AppointmentsListPage } from '../pages/appointments-list.page';
 import { AppointmentsFormPage } from '../pages/appointments-form.page';
+import { toast } from '../pages/common';
 
-const name = `Test-${Date.now()}`;
-let customerId: number;
-let therapyId: number;
-let appointmentId: number | undefined;
-
-// Ein Termin braucht einen Kunden und eine Massage: diese werden über die API angelegt.
-test.beforeEach(async ({ request }) => {
-  const customer = await request.post('/api/customers', {
-    data: { lastName: name, firstName: 'Anna' },
-  });
-  customerId = (await customer.json()).id;
-
-  const therapy = await request.post('/api/therapies', {
-    data: { name, nameOnBill: 'Klassische Massage', duration: 60, price: 120, validFrom: '2026-01-01T00:00:00Z' },
-  });
-  therapyId = (await therapy.json()).id;
-});
-
-// Aufräumen in umgekehrter Reihenfolge: Termin, Kunde, Massage.
-test.afterEach(async ({ request }) => {
-  if (appointmentId) {
-    await request.delete(`/api/appointments/${appointmentId}`);
-    appointmentId = undefined;
-  }
-  await request.delete(`/api/customers/${customerId}`);
-  await request.delete(`/api/therapies/${therapyId}`);
-});
-
-test('Termin erstellen', async ({ page }) => {
+test('Termin erstellen', async ({ page, api }) => {
   const appointmentsList = new AppointmentsListPage(page);
   const appointmentsForm = new AppointmentsFormPage(page);
+  const name = api.uniqueName();
+  await api.createCustomer(name);
+  await api.createTherapy(name);
 
   await appointmentsList.goto();
   await appointmentsList.newButton.click();
@@ -44,10 +20,7 @@ test('Termin erstellen', async ({ page }) => {
   await appointmentsForm.hour.fill('10');
   await appointmentsForm.minute.fill('30');
   await appointmentsForm.selectTherapy(name);
-
-  const response = page.waitForResponse((r) => r.url().endsWith('/api/appointments') && r.request().method() === 'POST');
-  await appointmentsForm.saveBackButton.click();
-  appointmentId = (await (await response).json()).id;
+  await api.trackCreated(page, '/api/appointments', () => appointmentsForm.saveBackButton.click());
 
   await expect(page).toHaveURL('/termine');
   const row = appointmentsList.row(name);
@@ -55,4 +28,53 @@ test('Termin erstellen', async ({ page }) => {
   await expect(row).toContainText('10:30');
   await expect(row).toContainText(`${name} Anna`);
   await expect(row).toContainText('60');
+});
+
+test('Termin bearbeiten', async ({ page, api }) => {
+  const appointmentsList = new AppointmentsListPage(page);
+  const appointmentsForm = new AppointmentsFormPage(page);
+  const name = api.uniqueName();
+  const customer = await api.createCustomer(name);
+  const therapy = await api.createTherapy(name);
+  await api.createAppointment(customer, therapy);
+
+  await appointmentsList.goto();
+  await appointmentsList.edit(name);
+  await expect(appointmentsForm.hour).toHaveValue('10'); // warten, bis der Termin geladen ist
+
+  await appointmentsForm.hour.fill('11');
+  await appointmentsForm.minute.fill('45');
+  await appointmentsForm.saveBackButton.click();
+
+  await expect(page).toHaveURL(`/kunden/${customer.id}/termine`);
+  await expect(appointmentsList.row(name)).toContainText('11:45');
+});
+
+test('Termin löschen', async ({ page, api }) => {
+  const appointmentsList = new AppointmentsListPage(page);
+  const name = api.uniqueName();
+  const customer = await api.createCustomer(name);
+  const therapy = await api.createTherapy(name);
+  await api.createAppointment(customer, therapy);
+
+  await appointmentsList.goto();
+  await appointmentsList.delete(name);
+
+  await expect(toast(page)).toContainText('Termin gelöscht');
+  await expect(appointmentsList.row(name)).toHaveCount(0);
+});
+
+test('Termin löschen, wenn bereits Quittungen existieren', async ({ page, api }) => {
+  const appointmentsList = new AppointmentsListPage(page);
+  const name = api.uniqueName();
+  const customer = await api.createCustomer(name);
+  const therapy = await api.createTherapy(name);
+  const appointment = await api.createAppointment(customer, therapy);
+  await api.createBill(customer, [appointment]);
+
+  await appointmentsList.goto();
+  await appointmentsList.delete(name);
+
+  await expect(toast(page)).toContainText('Löschen nicht möglich: Der Termin ist in einer Quittung enthalten.');
+  await expect(appointmentsList.row(name)).toBeVisible();
 });

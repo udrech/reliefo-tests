@@ -1,5 +1,7 @@
 import { Locator, Page } from '@playwright/test';
+import { selectOption } from './common';
 
+/** Terminformular: global (/termine/neu) oder in der Kunden-Ansicht (ohne Kundenauswahl). */
 export class AppointmentsFormPage {
   readonly customer: Locator;
   readonly day: Locator;
@@ -22,12 +24,10 @@ export class AppointmentsFormPage {
   }
 
   async selectCustomer(text: string) {
-    await this.customer.click();
-    await this.page.getByRole('option').filter({ hasText: text }).click();
+    await selectOption(this.page, this.customer, text);
   }
 
   async selectTherapy(text: string) {
-    await this.therapy.click();
-    await this.page.getByRole('option').filter({ hasText: text }).click();
+    await selectOption(this.page, this.therapy, text);
   }
 }

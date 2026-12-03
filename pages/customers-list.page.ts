@@ -1,4 +1,5 @@
 import { Locator, Page } from '@playwright/test';
+import { confirmDelete } from './common';
 
 export class CustomersListPage {
   readonly newButton: Locator;
@@ -15,5 +16,14 @@ export class CustomersListPage {
 
   row(text: string) {
     return this.rows.filter({ hasText: text });
+  }
+
+  async edit(text: string) {
+    await this.row(text).getByTestId('customer-edit').click();
+  }
+
+  async delete(text: string) {
+    await this.row(text).getByTestId('customer-delete').click();
+    await confirmDelete(this.page);
   }
 }

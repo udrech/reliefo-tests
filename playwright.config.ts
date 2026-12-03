@@ -13,6 +13,7 @@ export default defineConfig({
   reporter: 'html',
   use: {
     baseURL: 'http://localhost:4200',
+    timezoneId: 'Europe/Zurich',
     trace: 'on-first-retry',
   },
   projects: [
