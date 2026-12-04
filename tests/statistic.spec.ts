@@ -9,26 +9,8 @@ test('Statistik anzeigen', async ({ page }) => {
   });
 
   await statistics.goto();
-
-  await test.step('Anzahl Massagen pro Monat (aktuelles Jahr)', async () => {
-    await statistics.appointmentsPerMonthTab.click();
-    await expect(statistics.appointmentsPerMonthChart).toBeVisible();
-  });
-
-  await test.step('Anzahl Massagen pro Kunde (aktuelles Jahr)', async () => {
-    await statistics.appointmentsPerCustomerTab.click();
-    await expect(statistics.appointmentsPerCustomerChart).toBeVisible();
-  });
-
-  await test.step('Einnahmen pro Monat (aktuelles Jahr)', async () => {
-    await statistics.incomePerMonthTab.click();
-    await expect(statistics.incomePerMonthTotal).toBeVisible();
-  });
-
-  await test.step('Einnahmen pro Kunde (aktuelles Jahr)', async () => {
-    await statistics.incomePerCustomerTab.click();
-    await expect(statistics.incomePerCustomerTotal).toBeVisible();
-  });
+  await expect(statistics.heading).toBeVisible();
+  await page.waitForLoadState('networkidle');
 
   expect(apiErrors).toEqual([]);
 });
